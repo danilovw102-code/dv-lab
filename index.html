@@ -1,0 +1,1851 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DV LAB — Performance & Recovery</title>
+<style>
+  :root {
+    --bg: #05090B;
+    --bg-grad: radial-gradient(circle at 50% 0%, #0D1E1B 0%, #05090B 62%);
+    --card: rgba(11, 18, 21, 0.92);
+    --card-2: rgba(16, 26, 30, 0.92);
+    --border: rgba(34, 66, 58, 0.65);
+    --border-bright: rgba(0, 230, 118, 0.35);
+    --text: #F2F7F5;
+    --muted: #869893;
+    --green: #00E676;
+    --green-glow: rgba(0, 230, 118, 0.28);
+    --green-dim: rgba(0, 230, 118, 0.14);
+    --yellow: #FFB300;
+    --yellow-dim: rgba(255, 179, 0, 0.15);
+    --red: #FF3B5C;
+    --red-dim: rgba(255, 59, 92, 0.16);
+    --blue: #38BDF8;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: var(--bg);
+    background-image: var(--bg-grad);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+    line-height: 1.38;
+    padding-bottom: 92px;
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100vh;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Header */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px 10px;
+    position: sticky; top: 0; z-index: 30;
+    background: rgba(5, 9, 11, 0.88);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid rgba(34, 66, 58, 0.45);
+  }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .shield-badge {
+    width: 42px; height: 46px;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    filter: drop-shadow(0 0 10px rgba(0, 230, 118, 0.22));
+  }
+  .brand-title { font-weight: 800; font-size: 17px; letter-spacing: 0.7px; line-height: 1.1; }
+  .brand-sub { font-size: 10px; color: #36C783; letter-spacing: 1.3px; text-transform: uppercase; font-weight: 600; margin-top: 2px; }
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+  .mode-pill {
+    padding: 6px 11px; border-radius: 999px; font-size: 11px; font-weight: 800;
+    letter-spacing: 0.5px;
+    border: 1px solid var(--border); background: var(--card-2); color: var(--muted);
+    cursor: pointer; transition: 0.18s;
+  }
+  .mode-pill.trainer-active {
+    background: var(--green-dim); border-color: var(--green); color: var(--green);
+    box-shadow: 0 0 12px rgba(0, 230, 118, 0.2);
+  }
+  .icon-btn {
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid var(--border); background: var(--card-2); color: var(--text);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    position: relative;
+  }
+  .avatar-dot {
+    position: absolute; bottom: 1px; right: 1px; width: 8px; height: 8px;
+    border-radius: 50%; background: var(--green); border: 1.5px solid var(--bg);
+  }
+
+  /* Layout */
+  .container { padding: 12px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .screen { display: none; }
+  .screen.active { display: flex; flex-direction: column; gap: 14px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius);
+    padding: 14px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+  }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;
+  }
+  .card-title { font-size: 12px; font-weight: 800; letter-spacing: 0.8px; color: var(--text); text-transform: uppercase; }
+  .card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .link-btn { background: none; border: none; color: var(--green); font-size: 12px; font-weight: 700; cursor: pointer; }
+
+  /* Calendar Strip with Rings */
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .cal-month { font-size: 13px; font-weight: 800; letter-spacing: 0.9px; cursor: pointer; color: #E2ECE8; }
+  .cal-nav {
+    background: transparent; border: none; color: var(--muted);
+    padding: 4px 10px; cursor: pointer; font-size: 16px; font-weight: 700;
+  }
+  .cal-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .cal-day-wrap { display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+  .cal-dow { font-size: 10px; color: var(--muted); font-weight: 700; margin-bottom: 6px; text-transform: uppercase; }
+  .cal-ring {
+    width: 36px; height: 36px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 800;
+    border: 2px solid rgba(134, 152, 147, 0.25);
+    background: rgba(15, 24, 28, 0.85); color: #C9D6D1;
+    transition: 0.15s;
+  }
+  .cal-ring.green { border-color: var(--green); color: #fff; }
+  .cal-ring.yellow { border-color: var(--yellow); color: #fff; }
+  .cal-ring.red { border-color: var(--red); color: #fff; }
+  .cal-ring.selected {
+    background: var(--green); color: #05110A; border-color: var(--green);
+    box-shadow: 0 0 16px var(--green-glow);
+  }
+  .cal-dot { width: 5px; height: 5px; border-radius: 50%; margin-top: 5px; background: transparent; }
+  .cal-month-toggle {
+    text-align: center; font-size: 11px; color: var(--muted); margin-top: 10px; cursor: pointer; font-weight: 600;
+  }
+  .cal-month-grid { display: none; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px; }
+  .cal-month-grid.open { display: grid; }
+
+  /* Hero Readiness + 3D Traffic Light */
+  .hero-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 12px; }
+  .gauge-card {
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    text-align: center; padding: 14px 10px; position: relative;
+  }
+  .gauge-stage { position: relative; width: 156px; height: 116px; display: flex; align-items: center; justify-content: center; }
+  .gauge-center { position: absolute; top: 34px; display: flex; flex-direction: column; align-items: center; }
+  .gauge-num { font-size: 38px; font-weight: 800; line-height: 1; color: #FFFFFF; }
+  .gauge-lbl { font-size: 9px; font-weight: 800; letter-spacing: 0.9px; color: var(--muted); text-transform: uppercase; margin-top: 3px; }
+  .gauge-delta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .pill-action {
+    margin-top: 6px; padding: 5px 14px; border-radius: 999px;
+    border: 1px solid rgba(0, 230, 118, 0.35); background: rgba(0, 230, 118, 0.12);
+    color: var(--green); font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+
+  .traffic-card {
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 12px 10px; text-align: center;
+  }
+  .tl-housing {
+    width: 58px; background: linear-gradient(180deg, #1B2226 0%, #0D1214 100%);
+    border: 1.5px solid #2E3B40; border-radius: 16px; padding: 7px 0;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    box-shadow: inset 0 2px 6px rgba(255,255,255,0.08), 0 8px 18px rgba(0,0,0,0.55);
+  }
+  .tl-lens {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: #14191C; border: 1px solid #263034; opacity: 0.35; transition: 0.2s;
+  }
+  .tl-lens.red.on { background: radial-gradient(circle at 35% 30%, #FF8DA1, var(--red)); opacity: 1; box-shadow: 0 0 16px var(--red); }
+  .tl-lens.yellow.on { background: radial-gradient(circle at 35% 30%, #FFE082, var(--yellow)); opacity: 1; box-shadow: 0 0 16px var(--yellow); }
+  .tl-lens.green.on { background: radial-gradient(circle at 35% 30%, #8CFFBE, var(--green)); opacity: 1; box-shadow: 0 0 18px var(--green); }
+  .tl-status { font-size: 11px; font-weight: 800; letter-spacing: 0.6px; margin-top: 6px; }
+  .tl-sub { font-size: 10px; color: var(--muted); line-height: 1.25; }
+
+  /* 4 Morning Metric Tiles */
+  .metrics-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .m-tile {
+    background: var(--card); border: 1px solid var(--border);
+    border-top: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px; padding: 10px 8px;
+    display: flex; flex-direction: column; justify-content: space-between; min-height: 94px;
+  }
+  .m-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .m-dot { width: 7px; height: 7px; border-radius: 50%; }
+  .m-lbl { font-size: 10px; color: var(--muted); font-weight: 600; line-height: 1.15; }
+  .m-val { font-size: 14px; font-weight: 800; color: #FFFFFF; margin-top: 4px; }
+  .m-sub { font-size: 9px; color: var(--muted); margin-top: 2px; line-height: 1.15; }
+
+  /* Plan for Day */
+  .plan-card {
+    background: linear-gradient(180deg, rgba(13, 33, 27, 0.72) 0%, rgba(10, 17, 19, 0.95) 100%);
+    border: 1px solid rgba(0, 230, 118, 0.32);
+  }
+  .plan-list { display: flex; flex-direction: column; gap: 8px; }
+  .plan-row { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; font-size: 12px; }
+  .plan-chk {
+    width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid #4A5C57;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px;
+    font-size: 10px; font-weight: 900; color: #05110A;
+  }
+  .plan-row.done .plan-chk { background: var(--green); border-color: var(--green); }
+  .plan-row.done .plan-txt { color: var(--muted); text-decoration: line-through; }
+  .plan-txt { color: #DCE7E3; font-size: 12px; }
+
+  /* Evening Summary */
+  .ev-top-row { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 12px; align-items: center; }
+  .steps-big { font-size: 22px; font-weight: 800; margin: 4px 0; }
+  .steps-bar-bg { height: 7px; border-radius: 999px; background: #1A272B; overflow: hidden; margin: 6px 0; }
+  .steps-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #00C853, var(--green)); }
+  .water-flex { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .water-big { font-size: 16px; font-weight: 800; margin: 3px 0; }
+  .water-sub { font-size: 11px; color: var(--muted); }
+  .mini-pill-row { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+  .w-pill {
+    font-size: 10px; padding: 3px 7px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--card-2); color: var(--muted); cursor: pointer;
+  }
+  .w-pill.active { border-color: var(--blue); color: #7DD3FC; background: rgba(56, 189, 248, 0.14); }
+  .bottle-3d {
+    width: 34px; height: 74px; border-radius: 8px 8px 11px 11px;
+    border: 1.5px solid rgba(125, 211, 252, 0.55);
+    background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(10, 22, 30, 0.9));
+    position: relative; overflow: hidden; flex-shrink: 0;
+  }
+  .bottle-liq {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: linear-gradient(180deg, #38BDF8 0%, #0284C7 100%);
+    transition: height 0.25s;
+  }
+  .bottle-scale { display: flex; flex-direction: column; justify-content: space-between; height: 74px; font-size: 9px; color: var(--muted); }
+  .ev-footer {
+    margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .ev-note { font-size: 10px; color: var(--muted); flex: 1; }
+  .btn-glow {
+    padding: 10px 16px; border-radius: 12px; border: none;
+    background: linear-gradient(180deg, #16F286 0%, #00C853 100%);
+    color: #04120A; font-weight: 800; font-size: 12px; cursor: pointer;
+    box-shadow: 0 4px 18px rgba(0, 230, 118, 0.35);
+    white-space: nowrap;
+  }
+  .btn-full-glow {
+    width: 100%; padding: 13px; border-radius: 14px; border: none;
+    background: linear-gradient(180deg, #16F286 0%, #00C853 100%);
+    color: #04120A; font-weight: 800; font-size: 14px; cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0, 230, 118, 0.32);
+  }
+  .btn-outline {
+    padding: 9px 12px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--card-2); color: var(--text); font-weight: 700; font-size: 12px; cursor: pointer;
+  }
+
+  /* Training Screen */
+  .status-strip-card {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 14px;
+  }
+  .pill-outline-green {
+    padding: 5px 11px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    color: var(--green); border: 1px solid rgba(0, 230, 118, 0.45); background: rgba(0, 230, 118, 0.08);
+    white-space: nowrap;
+  }
+  .red-alert-box {
+    background: linear-gradient(180deg, rgba(64, 14, 24, 0.72) 0%, rgba(22, 10, 14, 0.92) 100%);
+    border: 1px solid rgba(255, 59, 92, 0.55); border-radius: var(--radius); padding: 14px;
+    display: flex; gap: 11px; align-items: flex-start;
+  }
+  .proto-pills { display: flex; flex-wrap: wrap; gap: 7px; }
+  .proto-pill {
+    padding: 7px 11px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    border: 1px solid var(--border); background: var(--card-2); color: var(--muted); cursor: pointer;
+  }
+  .proto-pill.active {
+    border-color: var(--green); background: rgba(0, 230, 118, 0.14); color: #E8FFF3;
+  }
+  .step-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 15px; padding: 12px 14px;
+  }
+  .step-title { font-size: 14px; font-weight: 800; color: #FFFFFF; }
+  .step-desc { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .step-meta { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 11px; }
+  .mini-badge {
+    padding: 3px 8px; border-radius: 7px; font-size: 10px; font-weight: 700;
+    background: rgba(56, 189, 248, 0.12); color: #7DD3FC; border: 1px solid rgba(56, 189, 248, 0.25);
+  }
+  .timer-panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .timer-big { font-size: 28px; font-weight: 800; letter-spacing: 1px; }
+
+  .ex-block {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px;
+  }
+  .ex-title { font-size: 15px; font-weight: 800; }
+  .ex-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .vbt-bar {
+    margin-top: 8px; padding: 7px 10px; border-radius: 10px;
+    background: rgba(0, 230, 118, 0.08); border: 1px solid rgba(0, 230, 118, 0.25);
+    color: #5DF2A6; font-size: 10px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;
+  }
+  .tempo-box {
+    margin-top: 8px; padding: 7px 10px; border-radius: 10px;
+    background: var(--card-2); border: 1px solid rgba(255,255,255,0.06);
+    font-size: 11px; color: #C7D4D0;
+  }
+  .set-line {
+    display: grid; grid-template-columns: 52px 1fr 1fr auto auto; gap: 6px; align-items: center;
+    margin-top: 8px; background: var(--card-2); padding: 7px 8px; border-radius: 11px;
+  }
+  .set-lbl { font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
+  .set-num-in {
+    width: 100%; background: #070C0E; border: 1px solid var(--border); border-radius: 8px;
+    color: #fff; padding: 6px; font-size: 12px; font-weight: 800; text-align: center;
+  }
+  .chk-btn {
+    width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border);
+    background: #0A1114; color: var(--muted); font-weight: 800; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .chk-btn.ok { background: var(--green); border-color: var(--green); color: #05110A; }
+  .vbt-pill {
+    font-size: 10px; font-weight: 800; padding: 4px 7px; border-radius: 999px; white-space: nowrap;
+  }
+  .vbt-ok { background: rgba(0, 230, 118, 0.14); color: var(--green); border: 1px solid rgba(0, 230, 118, 0.35); }
+  .vbt-stop { background: var(--red-dim); color: #FF758F; border: 1px solid rgba(255, 59, 92, 0.45); }
+
+  /* Progress Screen */
+  .seg-3 {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 3px;
+  }
+  .seg-item {
+    padding: 8px 4px; border: none; border-radius: 10px; background: transparent;
+    color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .seg-item.active {
+    background: linear-gradient(180deg, #16F286 0%, #00C853 100%);
+    color: #04120A; font-weight: 800;
+  }
+  .tl-dots-row { display: flex; gap: 4px; flex-wrap: wrap; margin: 8px 0 4px; }
+  .tl-sq { width: 10px; height: 10px; border-radius: 2.5px; }
+  .str-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 9px 10px; background: var(--card-2); border-radius: 12px; font-size: 12px;
+  }
+  .anat-wrap { position: relative; margin-top: 6px; min-height: 220px; display: flex; align-items: center; justify-content: center; }
+  .anat-callout { position: absolute; font-size: 11px; line-height: 1.25; }
+  .anat-callout.left { left: 0; text-align: left; }
+  .anat-callout.right { right: 0; text-align: right; }
+  .pos-delta { color: var(--green); font-weight: 700; }
+  .neg-delta { color: #38BDF8; font-weight: 700; }
+
+  /* Trainer Workspace */
+  .trainer-card {
+    background: linear-gradient(180deg, rgba(14, 38, 31, 0.85) 0%, rgba(10, 17, 20, 0.95) 100%);
+    border: 1px solid rgba(0, 230, 118, 0.45);
+  }
+  .form-g { margin-bottom: 10px; }
+  .form-l { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 700; }
+  .form-c {
+    width: 100%; background: #070C0E; border: 1px solid var(--border); border-radius: 10px;
+    color: var(--text); padding: 8px 10px; font-size: 12px;
+  }
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+
+  /* Bottom Navigation with SVG */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 480px; z-index: 40;
+    background: rgba(7, 13, 15, 0.95); backdrop-filter: blur(18px);
+    border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 6px 12px;
+  }
+  .nav-item {
+    background: none; border: none; color: var(--muted); font-size: 11px; font-weight: 700;
+    display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;
+  }
+  .nav-item.active { color: var(--green); }
+  .nav-item.active svg { filter: drop-shadow(0 0 6px rgba(0, 230, 118, 0.55)); }
+
+  /* Modals */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.82); z-index: 60;
+    display: none; align-items: flex-end; justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal-panel {
+    width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto;
+    background: #0A1114; border-top: 1px solid rgba(0, 230, 118, 0.35);
+    border-radius: 22px 22px 0 0; padding: 18px 16px 28px;
+  }
+  .modal-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .modal-ttl { font-size: 15px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; }
+  .x-btn {
+    width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border);
+    background: var(--card-2); color: var(--muted); cursor: pointer; font-size: 14px;
+  }
+  .ci-row {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 11px 12px; margin-bottom: 9px;
+  }
+  .ci-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .ci-bounds { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: 3px; }
+  input[type="range"].green-slider {
+    width: 100%; accent-color: var(--green); height: 6px; cursor: pointer;
+  }
+  .choice-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+  .choice-btn {
+    padding: 8px 10px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--card-2); color: var(--muted); font-size: 11px; font-weight: 700; cursor: pointer;
+    text-align: center;
+  }
+  .choice-btn.active {
+    background: linear-gradient(180deg, #16F286 0%, #00C853 100%);
+    color: #04120A; border-color: var(--green); font-weight: 800;
+  }
+  .m-field-card {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px;
+    padding: 10px 12px; margin-bottom: 8px;
+  }
+  .m-right { display: flex; align-items: center; gap: 8px; }
+  .m-inp {
+    width: 72px; background: #060A0C; border: 1px solid rgba(0, 230, 118, 0.45);
+    border-radius: 8px; color: #fff; font-weight: 800; font-size: 14px; padding: 5px 8px; text-align: right;
+  }
+  .delta-chip { font-size: 11px; font-weight: 800; padding: 3px 7px; border-radius: 7px; }
+  .d-green { background: rgba(0, 230, 118, 0.14); color: var(--green); }
+  .d-blue { background: rgba(56, 189, 248, 0.14); color: #38BDF8; }
+  .d-amber { background: rgba(255, 179, 0, 0.14); color: var(--yellow); }
+
+  .toast {
+    position: fixed; top: 66px; left: 50%; transform: translateX(-50%);
+    background: #102024; border: 1px solid var(--green); color: #fff;
+    padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    z-index: 90; display: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast">Сохранено</div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="shield-badge">
+      <svg width="40" height="44" viewBox="0 0 40 44" fill="none">
+        <path d="M20 2L36 8.5V21C36 31.2 29.1 38.8 20 42C10.9 38.8 4 31.2 4 21V8.5L20 2Z" fill="#0B1918" stroke="#00E676" stroke-width="1.8"/>
+        <text x="20" y="25" text-anchor="middle" fill="#E6FFF2" font-size="13" font-weight="900" letter-spacing="0.5">DV</text>
+      </svg>
+    </div>
+    <div>
+      <div class="brand-title">DV LAB</div>
+      <div class="brand-sub">PERFORMANCE &amp; RECOVERY</div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button class="mode-pill" id="trainerToggleBtn" onclick="toggleTrainerMode()">ТРЕНЕР</button>
+    <button class="icon-btn" title="Уведомления и разбор" onclick="openBreakdownModal()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+        <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+      </svg>
+    </button>
+    <button class="icon-btn" title="Профиль и настройки" onclick="openModal('profileModal')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="8" r="4"/>
+        <path d="M4 20c0-3.3 3.6-6 8-6s8 2.7 8 6"/>
+      </svg>
+      <span class="avatar-dot"></span>
+    </button>
+  </div>
+</header>
+
+<main class="container">
+  <!-- TRAINER WORKSPACE -->
+  <section id="trainerWorkspace" style="display:none; flex-direction:column; gap:12px;">
+    <div class="card trainer-card">
+      <div class="card-header" style="margin-bottom:6px;">
+        <div>
+          <div style="font-size:12px; font-weight:800; color:var(--green);">РЕЖИМ ТРЕНЕРА · УПРАВЛЕНИЕ</div>
+          <div class="card-sub">Мезоцикл, сессия и сценарий Красного дня</div>
+        </div>
+        <button class="w-pill active" onclick="toggleTrainerMode()">Вид атлета</button>
+      </div>
+      <div class="form-g">
+        <label class="form-l">Шаблон мезоцикла</label>
+        <select class="form-c" id="mesoPresetSelect" onchange="applyMesoPreset(this.value)">
+          <option value="hypertrophy">Набор и гипертрофия (4 нед.)</option>
+          <option value="vbt_strength">Сила и скорость VBT (3 нед.)</option>
+          <option value="deload">Разгрузка / Делоад (1 нед.)</option>
+        </select>
+      </div>
+      <div class="g2">
+        <div class="form-g">
+          <label class="form-l">Название блока</label>
+          <input class="form-c" id="mesoNameInput" oninput="updateMesoField('name', this.value)">
+        </div>
+        <div class="form-g">
+          <label class="form-l">Фокус недели</label>
+          <input class="form-c" id="mesoFocusInput" oninput="updateMesoField('focus', this.value)">
+        </div>
+      </div>
+      <div class="g2">
+        <div class="form-g">
+          <label class="form-l">Формат сессии</label>
+          <select class="form-c" id="trainerFormatSelect" onchange="updateTrainerSetting('format', this.value)">
+            <option value="vbt">Офлайн (VBT)</option>
+            <option value="online">Онлайн (без VBT)</option>
+          </select>
+        </div>
+        <div class="form-g">
+          <label class="form-l">Красный день (&lt; 45)</label>
+          <select class="form-c" id="redProtocolSelect" onchange="updateTrainerSetting('redProtocolMode', this.value)">
+            <option value="auto">Автоподбор по ситуации</option>
+            <option value="mfr_stretch">МФР на ролике + мягкая растяжка</option>
+            <option value="mobility_band">Суставная мобильность + резинки</option>
+            <option value="light_toning">Лёгкая тонизация с гантелями</option>
+            <option value="light_cardio">Лёгкое кардио (вело / прогулка)</option>
+            <option value="min_breath">Минимум нагрузки + дыхание</option>
+          </select>
+        </div>
+      </div>
+      <div class="card-header" style="margin-top:4px; margin-bottom:6px;">
+        <span class="card-title">Упражнения сессии</span>
+        <button class="link-btn" onclick="openModal('addExerciseModal')">+ Добавить</button>
+      </div>
+      <div id="trainerExerciseList" style="display:flex; flex-direction:column; gap:6px;"></div>
+    </div>
+  </section>
+
+  <!-- SCREEN 1: MAIN -->
+  <section class="screen active" id="screen-main">
+    <!-- Calendar -->
+    <div class="card">
+      <div class="cal-head">
+        <button class="cal-nav" onclick="shiftDate(-1)">‹</button>
+        <div class="cal-month" id="calMonthLabel" onclick="toggleFullMonth()">ДЕКАБРЬ 2026</div>
+        <button class="cal-nav" onclick="shiftDate(1)">›</button>
+      </div>
+      <div class="cal-strip" id="calStrip"></div>
+      <div class="cal-month-toggle" onclick="toggleFullMonth()" id="calMonthToggle">▾ Показать месяц</div>
+      <div class="cal-month-grid" id="calMonthGrid"></div>
+    </div>
+
+    <!-- Readiness + Traffic Light -->
+    <div class="hero-grid">
+      <div class="card gauge-card">
+        <div class="gauge-stage">
+          <svg width="156" height="116" viewBox="0 0 156 116">
+            <defs>
+              <linearGradient id="readinessGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#00C853"/>
+                <stop offset="65%" stop-color="#00E676"/>
+                <stop offset="100%" stop-color="#76FF03"/>
+              </linearGradient>
+            </defs>
+            <path d="M 20 96 A 58 58 0 1 1 136 96" fill="none" stroke="#18262A" stroke-width="11" stroke-linecap="round"/>
+            <path id="gaugeArc" d="M 20 96 A 58 58 0 1 1 136 96" fill="none" stroke="url(#readinessGrad)" stroke-width="11" stroke-linecap="round" stroke-dasharray="285" stroke-dashoffset="65"/>
+          </svg>
+          <div class="gauge-center">
+            <div class="gauge-num" id="readinessScore">78</div>
+            <div class="gauge-lbl">ИНДЕКС ГОТОВНОСТИ</div>
+            <div class="gauge-delta" id="readinessDelta">+3 vs вчера</div>
+          </div>
+        </div>
+        <button class="pill-action" id="heroActionBtn" onclick="switchTab('training')">Тренировка</button>
+      </div>
+
+      <div class="card traffic-card">
+        <div class="tl-housing">
+          <div class="tl-lens red" id="bulb-red"></div>
+          <div class="tl-lens yellow" id="bulb-yellow"></div>
+          <div class="tl-lens green on" id="bulb-green"></div>
+        </div>
+        <div>
+          <div class="tl-status" id="trafficTitle">СТАТУС: <span style="color:var(--green)">ЗЕЛЁНЫЙ ●</span></div>
+          <div class="tl-sub" id="trafficDesc">Готов к нагрузке · Оптимальная адаптация</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 Morning Metrics -->
+    <div class="metrics-4">
+      <div class="m-tile">
+        <div class="m-top">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="#90A4AE"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span class="m-dot" id="dot-sleep" style="background:var(--green)"></span>
+        </div>
+        <div class="m-lbl">Сон</div>
+        <div class="m-val" id="val-sleep">7.5 ч</div>
+        <div class="m-sub" id="sub-sleep"></div>
+      </div>
+      <div class="m-tile">
+        <div class="m-top">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="#FF3B5C"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          <span class="m-dot" id="dot-hr" style="background:var(--green)"></span>
+        </div>
+        <div class="m-lbl">Пульс</div>
+        <div class="m-val" id="val-hr">61</div>
+        <div class="m-sub" id="sub-hr">-2 vs база</div>
+      </div>
+      <div class="m-tile">
+        <div class="m-top">
+          <svg width="16" height="15" viewBox="0 0 24 24" fill="none" stroke="#90A4AE" stroke-width="2.3"><path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/></svg>
+          <span class="m-dot" id="dot-phys" style="background:var(--green)"></span>
+        </div>
+        <div class="m-lbl">Физическое состояние</div>
+        <div class="m-val" id="val-phys">8/10</div>
+        <div class="m-sub" id="sub-phys"></div>
+      </div>
+      <div class="m-tile">
+        <div class="m-top">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="#E07A5F"><path d="M12 3a4 4 0 0 0-4 4v1a3 3 0 0 0-3 3 3 3 0 0 0 1 2.24A3.5 3.5 0 0 0 8.5 20H12V3zm0 0a4 4 0 0 1 4 4v1a3 3 0 0 1 3 3 3 3 0 0 1-1 2.24A3.5 3.5 0 0 1 15.5 20H12V3z"/></svg>
+          <span class="m-dot" id="dot-ment" style="background:var(--green)"></span>
+        </div>
+        <div class="m-lbl">Психическое состояние</div>
+        <div class="m-val" id="val-ment">8/10</div>
+        <div class="m-sub" id="sub-ment"></div>
+      </div>
+    </div>
+
+    <!-- Plan for the Day -->
+    <div class="card plan-card">
+      <div class="card-header">
+        <span class="card-title">ПЛАН НА ДЕНЬ · <span id="planCounter" style="color:var(--green)">1/4</span> выполнено</span>
+        <button class="link-btn" onclick="openBreakdownModal()">Полный разбор &gt;</button>
+      </div>
+      <div class="plan-list" id="dailyPlanList"></div>
+    </div>
+
+    <!-- Evening Summary -->
+    <div class="card">
+      <div class="card-header" style="margin-bottom:8px;">
+        <span class="card-title" style="display:flex; align-items:center; gap:6px;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="#9FA8DA"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          ВЕЧЕРНИЙ ИТОГ
+        </span>
+      </div>
+      <div class="ev-top-row">
+        <div>
+          <div style="font-size:11px; color:var(--muted);">🏃 Шаги:</div>
+          <input type="number" class="steps-big" style="background:transparent; border:none; color:#fff; width:120px; padding:0;" id="stepsInput" onchange="saveEveningData()">
+          <div class="steps-bar-bg"><div class="steps-bar-fill" id="stepsBarFill" style="width:92%;"></div></div>
+          <div style="font-size:11px; color:#A7B8B3;" id="stepsEvalLabel">Цель значительно превышена</div>
+        </div>
+        <div>
+          <div style="font-size:11px; color:var(--muted);">💧 Вода:</div>
+          <div class="water-flex">
+            <div>
+              <div class="water-big"><span id="waterText">2.8</span> л <span style="font-size:12px; color:var(--muted); font-weight:600;">/ 3.5 л</span></div>
+              <div class="mini-pill-row">
+                <button class="w-pill" onclick="setWater(1.5)">Мало</button>
+                <button class="w-pill active" id="wPillMid" onclick="setWater(2.8)">Достаточно</button>
+                <button class="w-pill" onclick="setWater(3.5)">Много</button>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:4px;">
+              <div class="bottle-3d"><div class="bottle-liq" id="bottleFill" style="height:80%;"></div></div>
+              <div class="bottle-scale"><span>3.5 л</span><span>2.5 л</span><span>2.0 л</span><span>1.5 л</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="ev-footer">
+        <div class="ev-note">💡 Вода и шаги влияют на утренний тонус и восстановление</div>
+        <button class="btn-glow" onclick="openCheckinModal()">+ Утренний чек-ин</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 2: TRAINING -->
+  <section class="screen" id="screen-training">
+    <div class="card status-strip-card">
+      <div>
+        <div style="font-size:12px; font-weight:800;" id="trStatusLine">ИНДЕКС: 78 · СТАТУС: <span style="color:var(--green)">ЗЕЛЁНЫЙ ●</span></div>
+        <div class="card-sub" id="trContextLine">Работа + Тренировка · Смена: День</div>
+      </div>
+      <span class="pill-outline-green" id="trFormatPill">Формат: Офлайн (VBT)</span>
+    </div>
+
+    <div id="trainingAdaptiveBanner"></div>
+
+    <div id="trainingContent" style="display:flex; flex-direction:column; gap:10px;"></div>
+
+    <div class="timer-panel" id="timerPanel">
+      <div>
+        <div style="font-size:10px; font-weight:800; letter-spacing:0.8px; color:var(--muted);">ТАЙМЕР ОТДЫХА</div>
+        <div class="timer-big" id="timerDisplay">02:30</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <svg width="34" height="34" viewBox="0 0 36 36">
+          <circle cx="18" cy="18" r="14" fill="none" stroke="#1E2D32" stroke-width="3"/>
+          <circle cx="18" cy="18" r="14" fill="none" stroke="#607D8B" stroke-width="3" stroke-dasharray="88" stroke-dashoffset="22"/>
+        </svg>
+        <button class="btn-glow" id="timerToggleBtn" onclick="toggleTimer()">⏱ СТАРТ / СТОП</button>
+      </div>
+    </div>
+
+    <button class="btn-full-glow" id="finishWorkoutBtn" onclick="finishWorkout()">+ Завершить тренировку</button>
+  </section>
+
+  <!-- SCREEN 3: PROGRESS -->
+  <section class="screen" id="screen-progress">
+    <div>
+      <div style="font-size:18px; font-weight:800; letter-spacing:0.5px;">ПРОГРЕСС И АНАЛИТИКА</div>
+      <div class="card-sub">Динамика готовности, силовых и замеров</div>
+    </div>
+
+    <div class="seg-3">
+      <button class="seg-item" id="period-7" onclick="setProgressPeriod(7)">7 дней</button>
+      <button class="seg-item" id="period-14" onclick="setProgressPeriod(14)">14 дней</button>
+      <button class="seg-item active" id="period-30" onclick="setProgressPeriod(30)">30 дней</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="margin-bottom:8px;">ВОССТАНОВЛЕНИЕ И СВЕТОФОР</div>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:12px;">
+        <div>Средний индекс: <strong id="avgReadinessVal" style="font-size:14px;">72</strong> <span style="color:var(--green)">↗</span></div>
+        <div id="trafficCountsText" style="font-size:11px; color:var(--muted);">● 18 зелёных &nbsp; ● 9 жёлтых &nbsp; ● 3 красных</div>
+      </div>
+      <div class="card-sub" id="shiftCountsText">Контекст: 12 тренировок · 14 рабочих дней (из них 4 ночные смены)</div>
+      <div class="tl-dots-row" id="trafficSquares"></div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; margin-bottom:6px; font-size:11px;">
+        <span style="color:#C7D4D0; font-weight:700;">Динамика готовности (<span id="periodLabelSpan">30 дней</span>)</span>
+        <span style="color:var(--muted);">Целевой уровень: &gt;70</span>
+      </div>
+      <div style="background:#070D0F; border-radius:12px; padding:8px; height:124px;">
+        <svg id="readinessChart" width="100%" height="100%" viewBox="0 0 320 108"></svg>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header" style="margin-bottom:6px;">
+        <span class="card-title">ДИНАМИКА ВЕСА</span>
+        <span class="pill-outline-green" id="goalPill">Рекомпозиция</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px;">
+        <span>Текущий: <strong id="currWeightVal">93.0 кг</strong></span>
+        <span>За период: <strong id="periodWeightDelta">-0.8 кг</strong></span>
+        <span>К прошлому: <strong id="lastWeightDelta">-0.4 кг</strong></span>
+      </div>
+      <div style="background:#070D0F; border-radius:12px; padding:8px; height:92px;">
+        <svg id="weightChart" width="100%" height="100%" viewBox="0 0 320 76"></svg>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="margin-bottom:8px;">СИЛОВЫЕ ПОКАЗАТЕЛИ &amp; VBT</div>
+      <div id="strengthProgressList" style="display:flex; flex-direction:column; gap:7px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="margin-bottom:6px;">ЗАМЕРЫ И АНАТОМИЯ ТЕЛА</div>
+      <div class="anat-wrap" id="anatomyBox"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+        <span style="font-size:11px; color:var(--muted);" id="lastMeasureDate">Последний замер: 13 дек</span>
+        <button class="btn-glow" onclick="openMeasuresModal()">+ Обновить замеры</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Bottom Nav -->
+<nav class="bottom-nav">
+  <button class="nav-item active" id="nav-main" onclick="switchTab('main')">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5z"/>
+    </svg>
+    <span>Главная</span>
+  </button>
+  <button class="nav-item" id="nav-training" onclick="switchTab('training')">
+    <svg width="22" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+      <path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/>
+    </svg>
+    <span>Тренировка</span>
+  </button>
+  <button class="nav-item" id="nav-progress" onclick="switchTab('progress')">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/>
+    </svg>
+    <span>Прогресс</span>
+  </button>
+</nav>
+
+<!-- MODAL: Morning Check-in -->
+<div class="modal-bg" id="checkinModal">
+  <div class="modal-panel">
+    <div class="modal-hdr">
+      <div class="modal-ttl">УТРЕННИЙ ЧЕК-ИН</div>
+      <button class="x-btn" onclick="closeModal('checkinModal')">✕</button>
+    </div>
+
+    <div class="ci-row">
+      <div class="ci-top">
+        <span>🌙 Сон</span>
+        <span style="color:var(--green); font-weight:800;" id="ciSleepVal">7.5 ч</span>
+      </div>
+      <input type="range" class="green-slider" min="4.0" max="10.0" step="0.5" id="ciSleep" oninput="previewCheckin()">
+      <div class="ci-bounds"><span>4.0 ч</span><span>10.0 ч</span></div>
+    </div>
+
+    <div class="ci-row">
+      <div class="ci-top">
+        <span>❤️ Пульс</span>
+        <div style="text-align:right;">
+          <span style="color:var(--green); font-weight:800;" id="ciHrVal">61 уд/мин</span>
+          <div style="font-size:10px; color:var(--muted);" id="ciHrDelta">(-2 vs база)</div>
+        </div>
+      </div>
+      <input type="range" class="green-slider" min="45" max="95" step="1" id="ciHr" oninput="previewCheckin()">
+      <div class="ci-bounds"><span>45</span><span>95</span></div>
+    </div>
+
+    <div class="ci-row">
+      <div class="ci-top">
+        <span>🏋️ Физическое состояние</span>
+        <span style="color:var(--green); font-weight:800;" id="ciPhysVal">8 / 10</span>
+      </div>
+      <input type="range" class="green-slider" min="1" max="10" step="1" id="ciPhys" oninput="previewCheckin()">
+      <div class="ci-bounds"><span>1</span><span>10</span></div>
+    </div>
+
+    <div class="ci-row">
+      <div class="ci-top">
+        <span>🧠 Психическое состояние</span>
+        <span style="color:var(--green); font-weight:800;" id="ciMentVal">8 / 10</span>
+      </div>
+      <input type="range" class="green-slider" min="1" max="10" step="1" id="ciMent" oninput="previewCheckin()">
+      <div class="ci-bounds"><span>1</span><span>10</span></div>
+    </div>
+
+    <div class="form-g">
+      <label class="form-l" style="letter-spacing:0.6px; text-transform:uppercase;">РЕЖИМ ДНЯ</label>
+      <div class="choice-pills" id="ciModePills">
+        <button type="button" class="choice-btn active" data-val="work_train" onclick="selectCiMode('work_train')">Работа + Тренировка</button>
+        <button type="button" class="choice-btn" data-val="work_rest" onclick="selectCiMode('work_rest')">Работа, без тренировки</button>
+        <button type="button" class="choice-btn" data-val="off_rest" onclick="selectCiMode('off_rest')">Выходной, без тренировки</button>
+        <button type="button" class="choice-btn" data-val="off_train" onclick="selectCiMode('off_train')">Выходной + Тренировка</button>
+      </div>
+    </div>
+
+    <div class="form-g">
+      <label class="form-l" style="letter-spacing:0.6px; text-transform:uppercase;">СМЕНА</label>
+      <div class="choice-pills" id="ciShiftPills">
+        <button type="button" class="choice-btn active" data-val="day" onclick="selectCiShift('day')">День</button>
+        <button type="button" class="choice-btn" data-val="night" onclick="selectCiShift('night')">Ночь</button>
+      </div>
+    </div>
+
+    <div class="ci-row" id="ciLivePreview" style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <div style="font-size:12px; font-weight:800;" id="ciPrevTitle">ИНДЕКС: 78 · СТАТУС: ЗЕЛЁНЫЙ ●</div>
+        <div style="font-size:11px; color:var(--muted);" id="ciPrevDesc">Готов к нагрузке · Оптимальная адаптация</div>
+      </div>
+      <div style="width:36px; height:8px; border-radius:999px; background:var(--green);"></div>
+    </div>
+
+    <button class="btn-full-glow" onclick="submitCheckin()">+ Сохранить чек-ин</button>
+  </div>
+</div>
+
+<!-- MODAL: Update Measures -->
+<div class="modal-bg" id="measuresModal">
+  <div class="modal-panel">
+    <div class="modal-hdr">
+      <div>
+        <div class="modal-ttl">ОБНОВИТЬ ЗАМЕРЫ ТЕЛА</div>
+        <div class="card-sub">Внесите актуальные данные для отслеживания динамики</div>
+      </div>
+      <button class="x-btn" onclick="closeModal('measuresModal')">✕</button>
+    </div>
+
+    <div class="m-field-card">
+      <span style="font-size:13px; font-weight:700;">Вес (кг)</span>
+      <div class="m-right">
+        <input type="number" step="0.1" class="m-inp" id="mWeight" oninput="refreshMeasureChips()">
+        <span class="delta-chip d-blue" id="chipWeight">-0.4 кг</span>
+      </div>
+    </div>
+    <div class="m-field-card">
+      <span style="font-size:13px; font-weight:700;">Бицепс / Рука (см)</span>
+      <div class="m-right">
+        <input type="number" step="0.1" class="m-inp" id="mArm" oninput="refreshMeasureChips()">
+        <span class="delta-chip d-green" id="chipArm">+0.3 см</span>
+      </div>
+    </div>
+    <div class="m-field-card">
+      <span style="font-size:13px; font-weight:700;">Грудь (см)</span>
+      <div class="m-right">
+        <input type="number" step="0.1" class="m-inp" id="mChest" oninput="refreshMeasureChips()">
+        <span class="delta-chip d-green" id="chipChest">+0.5 см</span>
+      </div>
+    </div>
+    <div class="m-field-card">
+      <span style="font-size:13px; font-weight:700;">Талия (см)</span>
+      <div class="m-right">
+        <input type="number" step="0.1" class="m-inp" id="mWaist" oninput="refreshMeasureChips()">
+        <span class="delta-chip d-blue" id="chipWaist">-0.5 см</span>
+      </div>
+    </div>
+    <div class="m-field-card">
+      <span style="font-size:13px; font-weight:700;">Бедро (см)</span>
+      <div class="m-right">
+        <input type="number" step="0.1" class="m-inp" id="mThigh" oninput="refreshMeasureChips()">
+        <span class="delta-chip d-green" id="chipThigh">+0.0 см</span>
+      </div>
+    </div>
+
+    <div style="font-size:11px; color:var(--muted); margin:6px 0 12px;" id="prevMeasureNote">Предыдущие замеры: 2026-12-01</div>
+    <button class="btn-full-glow" onclick="saveMeasures()">Сохранить замеры</button>
+  </div>
+</div>
+
+<!-- MODAL: Breakdown -->
+<div class="modal-bg" id="breakdownModal">
+  <div class="modal-panel">
+    <div class="modal-hdr">
+      <div class="modal-ttl">ПОЛНЫЙ РАЗБОР ДНЯ</div>
+      <button class="x-btn" onclick="closeModal('breakdownModal')">✕</button>
+    </div>
+    <div id="breakdownBody" style="display:flex; flex-direction:column; gap:10px; font-size:12px;"></div>
+  </div>
+</div>
+
+<!-- MODAL: Add Exercise -->
+<div class="modal-bg" id="addExerciseModal">
+  <div class="modal-panel">
+    <div class="modal-hdr">
+      <div class="modal-ttl">НОВОЕ УПРАЖНЕНИЕ</div>
+      <button class="x-btn" onclick="closeModal('addExerciseModal')">✕</button>
+    </div>
+    <div class="form-g"><label class="form-l">Название</label><input class="form-c" id="newExName" placeholder="Жим штанги лёжа"></div>
+    <div class="g3">
+      <div class="form-g"><label class="form-l">Подходы</label><input type="number" class="form-c" id="newExSets" value="4"></div>
+      <div class="form-g"><label class="form-l">Повторы</label><input type="number" class="form-c" id="newExReps" value="6"></div>
+      <div class="form-g"><label class="form-l">Вес (кг)</label><input type="number" step="0.5" class="form-c" id="newExWeight" value="85"></div>
+    </div>
+    <div class="g2">
+      <div class="form-g"><label class="form-l">Цель VBT (м/с)</label><input type="number" step="0.01" class="form-c" id="newExVel" value="0.65"></div>
+      <div class="form-g"><label class="form-l">Лимит падения (%)</label><input type="number" class="form-c" id="newExLoss" value="15"></div>
+    </div>
+    <div class="form-g"><label class="form-l">Заметка / Темп</label><input class="form-c" id="newExNote" value="Контроль фазы опускания, пауза в нижней точке"></div>
+    <button class="btn-full-glow" onclick="addExerciseToSession()">Добавить в сессию</button>
+  </div>
+</div>
+
+<!-- MODAL: Profile -->
+<div class="modal-bg" id="profileModal">
+  <div class="modal-panel">
+    <div class="modal-hdr">
+      <div class="modal-ttl">ПРОФИЛЬ И НАСТРОЙКИ</div>
+      <button class="x-btn" onclick="closeModal('profileModal')">✕</button>
+    </div>
+    <div class="form-g">
+      <label class="form-l">Базовый пульс покоя (уд/мин)</label>
+      <input type="number" class="form-c" id="profBaseHr">
+    </div>
+    <div class="form-g">
+      <label class="form-l">Цель (подсветка веса и замеров)</label>
+      <select class="form-c" id="profGoal">
+        <option value="recomp">Рекомпозиция</option>
+        <option value="gain">Набор массы</option>
+        <option value="loss">Похудение</option>
+      </select>
+    </div>
+    <div class="ci-row" style="display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:12px;">Учитывать женский цикл (опционально)</span>
+      <input type="checkbox" id="profCycle">
+    </div>
+    <button class="btn-full-glow" onclick="saveProfile()" style="margin-bottom:8px;">Сохранить профиль</button>
+    <button class="btn-outline" style="width:100%; border-color:rgba(255,59,92,0.5); color:#FF758F;" onclick="resetDemoData()">Сбросить демо-данные</button>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'dv_lab_v3_state';
+
+const RED_PROTOCOLS = {
+  mfr_stretch: {
+    pill: 'МФР на ролике + мягкая растяжка',
+    title: 'Протокол восстановления: МФР и мягкая растяжка',
+    steps: [
+      { title: '1. МФР грудного отдела и бёдер · 6 мин', desc: 'Прокатка цилиндром, расслабление триггерных точек, по 3 мин на зону', dur: '06:00', badge: 'Минимальная' },
+      { title: '2. Мягкая растяжка сгибателей бедра · 5 мин', desc: 'Удержание положений 45–60 сек, акцент на глубокое спокойное дыхание', dur: '05:00', badge: 'Релакс' },
+      { title: '3. Диафрагмальное дыхание 4-7-8 · 4 мин', desc: 'Снижение тонуса симпатической НС, удлинённый выдох через губы трубочкой', dur: '04:00', badge: 'ЦНС' }
+    ]
+  },
+  mobility_band: {
+    pill: 'Суставная мобильность + резинки',
+    title: 'Протокол: Суставная мобильность и активация с резинками',
+    steps: [
+      { title: '1. Мобилизация тазобедренных и голеностопа · 7 мин', desc: 'Плавные амплитудные движения без рывков и боли', dur: '07:00', badge: 'Мобильность' },
+      { title: '2. Лёгкая активация лопаток и ротаторов · 5 мин', desc: 'Мини-лента, минимальное сопротивление, контроль осанки', dur: '05:00', badge: 'Тонус' }
+    ]
+  },
+  light_toning: {
+    pill: 'Лёгкая тонизация с гантелями и резинками',
+    title: 'Протокол: Лёгкая тонизация без отказа',
+    steps: [
+      { title: '1. Разминочный круг с лёгкими гантелями · 8 мин', desc: '10–12 повторений в лёгком темпе, запас RIR 4+', dur: '08:00', badge: 'Лёгкая' },
+      { title: '2. Дыхательная заминка · 4 мин', desc: 'Выравнивание пульса и восстановление фокуса', dur: '04:00', badge: 'ЦНС' }
+    ]
+  },
+  light_cardio: {
+    pill: 'Лёгкое кардио (вело / дорожка / прогулка)',
+    title: 'Протокол: Аэробный кровоток в низкой зоне',
+    steps: [
+      { title: '1. Ровный темп (вело / ходьба) · 15 мин', desc: 'Пульс до 115–120 уд/мин, свободный разговорный темп', dur: '15:00', badge: 'Аэробно' },
+      { title: '2. Растяжка икр и поясницы · 5 мин', desc: 'Снятие статического напряжения после смен', dur: '05:00', badge: 'Релакс' }
+    ]
+  },
+  min_breath: {
+    pill: 'Минимум нагрузки + дыхание',
+    title: 'Протокол: Минимальный режим восстановления',
+    steps: [
+      { title: '1. Свободная разминка суставов лёжа/сидя · 5 мин', desc: 'Без вертикальной нагрузки на позвоночник и суставы', dur: '05:00', badge: 'Минимум' },
+      { title: '2. Восстановительное дыхание · 6 мин', desc: 'Спокойный ритм для разгрузки нервной системы', dur: '06:00', badge: 'ЦНС' }
+    ]
+  }
+};
+
+const MESO_PRESETS = {
+  hypertrophy: {
+    name: 'Сила и Гипертрофия',
+    focus: 'Сила & Гипертрофия',
+    currentWeek: 2,
+    totalWeeks: 4,
+    exercises: [
+      { id: 'ex1', name: '1. Жим лёжа', sets: 4, reps: 6, rest: '02:30', weight: 85, targetVel: 0.68, maxLoss: 15, note: 'Темп 3-1-1, пауза 1 сек на груди', rirLabel: 'RIR 2' },
+      { id: 'ex2', name: '2. Тяга верхнего блока', sets: 3, reps: 10, rest: '02:00', weight: 65, targetVel: 0.72, maxLoss: 15, note: 'Пиковое сокращение 1 сек в нижней точке', rirLabel: 'RIR 2' }
+    ]
+  },
+  vbt_strength: {
+    name: 'Силовая А (Ноги / Спина)',
+    focus: 'Офлайн VBT · Силовая А',
+    currentWeek: 2,
+    totalWeeks: 3,
+    exercises: [
+      { id: 'ex1', name: '1. Присед на спине', sets: 4, reps: 5, rest: '03:00', weight: 100, targetVel: 0.78, maxLoss: 10, note: 'Заметка: Контроль глубины, не заваливать колени внутрь.', rirLabel: 'VBT' },
+      { id: 'ex2', name: '2. Румынская тяга', sets: 3, reps: 8, rest: '02:30', weight: 110, targetVel: 0.62, maxLoss: 12, note: 'Контроль тазового доминирования и нейтрали спины', rirLabel: 'VBT' }
+    ]
+  },
+  deload: {
+    name: 'Делоад и восстановление',
+    focus: 'Разгрузка / Делоад',
+    currentWeek: 1,
+    totalWeeks: 1,
+    exercises: [
+      { id: 'ex1', name: '1. Жим гантелей под углом', sets: 2, reps: 10, rest: '01:30', weight: 24, targetVel: 0.75, maxLoss: 15, note: 'Лёгкий технический темп, запас RIR 4', rirLabel: 'RIR 4' }
+    ]
+  }
+};
+
+function defaultState() {
+  return {
+    selectedDate: '2026-12-13',
+    trainerMode: false,
+    progressPeriod: 30,
+    profile: { baseHr: 63, goal: 'recomp', cycleEnabled: false },
+    trainer: {
+      format: 'vbt',
+      redProtocolMode: 'auto',
+      activeRedTab: 'mfr_stretch',
+      meso: JSON.parse(JSON.stringify(MESO_PRESETS.hypertrophy))
+    },
+    days: {
+      '2026-12-07': { shift: 'night', dayMode: 'work_rest', sleep: 4.5, hr: 71, phys: 4, ment: 5, steps: 14200, water: 2.2, planDone: [true, false, false, false], workoutDone: false },
+      '2026-12-08': { shift: 'day', dayMode: 'work_train', sleep: 6.5, hr: 65, phys: 6, ment: 7, steps: 13500, water: 2.5, planDone: [true, true, false, false], workoutDone: true },
+      '2026-12-09': { shift: 'day', dayMode: 'off_train', sleep: 7.5, hr: 62, phys: 8, ment: 8, steps: 9200, water: 2.8, planDone: [true, true, true, false], workoutDone: true },
+      '2026-12-10': { shift: 'night', dayMode: 'work_rest', sleep: 5.5, hr: 67, phys: 6, ment: 6, steps: 15100, water: 2.4, planDone: [true, true, false, false], workoutDone: false },
+      '2026-12-11': { shift: 'day', dayMode: 'off_train', sleep: 8.0, hr: 60, phys: 8, ment: 8, steps: 10400, water: 3.0, planDone: [true, true, true, true], workoutDone: true },
+      '2026-12-12': { shift: 'day', dayMode: 'work_rest', sleep: 7.0, hr: 62, phys: 7, ment: 8, steps: 12800, water: 2.5, planDone: [true, true, false, false], workoutDone: false },
+      '2026-12-13': { shift: 'day', dayMode: 'work_train', sleep: 7.5, hr: 61, phys: 8, ment: 8, steps: 18450, water: 2.8, planDone: [true, false, false, false], workoutDone: false }
+    },
+    workoutLogs: {},
+    measuresHistory: [
+      { date: '2026-11-20', weight: 94.0, arm: 41.0, chest: 114.8, waist: 89.5, thigh: 62.2 },
+      { date: '2026-12-01', weight: 93.4, arm: 41.2, chest: 115.5, waist: 88.5, thigh: 63.0 },
+      { date: '2026-12-13', weight: 93.0, arm: 41.5, chest: 116.0, waist: 88.0, thigh: 63.0 }
+    ]
+  };
+}
+
+let state = loadState();
+let fullMonthOpen = false;
+let timerSeconds = 150;
+let timerInterval = null;
+let ciDraft = { shift: 'day', dayMode: 'work_train' };
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultState();
+    return Object.assign(defaultState(), JSON.parse(raw));
+  } catch (e) {
+    return defaultState();
+  }
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => { el.style.display = 'none'; }, 1700);
+}
+
+function calculateReadiness(dayData) {
+  const baseHr = Number(state.profile.baseHr) || 63;
+  const sleep = Number(dayData.sleep);
+  const hr = Number(dayData.hr);
+  const phys = Number(dayData.phys);
+  const ment = Number(dayData.ment);
+
+  let sleepScore = sleep < 7.5 ? Math.max(10, Math.round(100 - (7.5 - sleep) * 20)) : (sleep > 9.5 ? 92 : 100);
+  const hrDiff = hr - baseHr;
+  let hrScore = hrDiff <= 0 ? Math.min(100, 90 + Math.abs(hrDiff) * 2) : Math.max(10, 90 - hrDiff * 7);
+
+  let raw = sleepScore * 0.30 + hrScore * 0.25 + (phys * 10) * 0.25 + (ment * 10) * 0.20;
+  if (dayData.shift === 'night') raw -= 3;
+
+  let score = Math.round(Math.max(0, Math.min(100, raw)));
+  let capNote = '';
+  if (sleep < 5.0 || hrDiff >= 8) {
+    if (score >= 65) { score = 64; capNote = 'Потолок Жёлтый: сон или пульс ниже нормы'; }
+  }
+  if (sleep <= 4.5 && hrDiff >= 8) {
+    score = Math.min(score, 38);
+    capNote = 'Авто-протокол Красного дня: низкий ресурс восстановления';
+  }
+
+  let status = 'green', title = 'ЗЕЛЁНЫЙ', desc = 'Готов к нагрузке · Оптимальная адаптация';
+  if (score < 45) {
+    status = 'red'; title = 'КРАСНЫЙ'; desc = 'Низкая готовность · Снижение осевой нагрузки';
+  } else if (score < 65) {
+    status = 'yellow'; title = 'ЖЁЛТЫЙ'; desc = 'Контроль RIR и падения скорости VBT';
+  }
+  return { score, status, title, desc, hrDiff, capNote };
+}
+
+function getDayData(dateStr) {
+  if (!state.days[dateStr]) {
+    state.days[dateStr] = {
+      shift: 'day', dayMode: 'work_rest', sleep: 7.0, hr: state.profile.baseHr,
+      phys: 7, ment: 7, steps: 10000, water: 2.5, planDone: [false, false, false, false], workoutDone: false
+    };
+  }
+  return state.days[dateStr];
+}
+
+function getPrevDateStr(dateStr) {
+  const d = new Date(dateStr + 'T12:00:00');
+  d.setDate(d.getDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  document.getElementById('screen-' + tab).classList.add('active');
+  document.getElementById('nav-' + tab).classList.add('active');
+  if (tab === 'training') renderTrainingScreen();
+  if (tab === 'progress') renderProgressScreen();
+}
+
+function toggleTrainerMode() {
+  state.trainerMode = !state.trainerMode;
+  saveState();
+  renderAll();
+  showToast(state.trainerMode ? 'Режим тренера включён' : 'Вид атлета');
+}
+
+/* Calendar */
+function renderCalendar() {
+  const sel = new Date(state.selectedDate + 'T12:00:00');
+  const months = ['ЯНВАРЬ','ФЕВРАЛЬ','МАРТ','АПРЕЛЬ','МАЙ','ИЮНЬ','ИЮЛЬ','АВГУСТ','СЕНТЯБРЬ','ОКТЯБРЬ','НОЯБРЬ','ДЕКАБРЬ'];
+  document.getElementById('calMonthLabel').textContent = `${months[sel.getMonth()]} ${sel.getFullYear()}`;
+  document.getElementById('calMonthToggle').textContent = fullMonthOpen ? '▴ Скрыть месяц' : '▾ Показать месяц';
+
+  const dows = ['ВС','ПН','ВТ','СР','ЧТ','ПТ','СБ'];
+  const strip = document.getElementById('calStrip');
+  strip.innerHTML = '';
+  for (let i = -3; i <= 3; i++) {
+    const d = new Date(sel);
+    d.setDate(sel.getDate() + i);
+    const iso = d.toISOString().slice(0, 10);
+    const dayObj = state.days[iso];
+    const isSel = iso === state.selectedDate;
+    let ringClass = 'cal-ring';
+    let dotColor = 'transparent';
+    if (dayObj) {
+      const r = calculateReadiness(dayObj);
+      ringClass += ' ' + r.status;
+      dotColor = r.status === 'green' ? 'var(--green)' : r.status === 'yellow' ? 'var(--yellow)' : 'var(--red)';
+    }
+    if (isSel) ringClass += ' selected';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'cal-day-wrap';
+    wrap.innerHTML = `<div class="cal-dow">${dows[d.getDay()]}</div><div class="${ringClass}">${d.getDate()}</div><div class="cal-dot" style="background:${dotColor}"></div>`;
+    wrap.onclick = () => { state.selectedDate = iso; saveState(); renderAll(); };
+    strip.appendChild(wrap);
+  }
+
+  const grid = document.getElementById('calMonthGrid');
+  grid.className = 'cal-month-grid' + (fullMonthOpen ? ' open' : '');
+  grid.innerHTML = '';
+  if (fullMonthOpen) {
+    const y = sel.getFullYear(), m = sel.getMonth();
+    const total = new Date(y, m + 1, 0).getDate();
+    for (let dn = 1; dn <= total; dn++) {
+      const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(dn).padStart(2, '0')}`;
+      const dayObj = state.days[iso];
+      let cls = 'cal-ring';
+      if (dayObj) cls += ' ' + calculateReadiness(dayObj).status;
+      if (iso === state.selectedDate) cls += ' selected';
+      const el = document.createElement('div');
+      el.className = 'cal-day-wrap';
+      el.innerHTML = `<div class="${cls}" style="width:32px;height:32px;font-size:12px;">${dn}</div>`;
+      el.onclick = () => { state.selectedDate = iso; fullMonthOpen = false; saveState(); renderAll(); };
+      grid.appendChild(el);
+    }
+  }
+}
+
+function toggleFullMonth() { fullMonthOpen = !fullMonthOpen; renderCalendar(); }
+function shiftDate(delta) {
+  const d = new Date(state.selectedDate + 'T12:00:00');
+  d.setDate(d.getDate() + delta);
+  state.selectedDate = d.toISOString().slice(0, 10);
+  saveState();
+  renderAll();
+}
+
+/* Main Screen */
+function renderMainScreen() {
+  const day = getDayData(state.selectedDate);
+  const res = calculateReadiness(day);
+  const prev = state.days[getPrevDateStr(state.selectedDate)];
+
+  const arc = document.getElementById('gaugeArc');
+  const totalLen = 285;
+  arc.style.strokeDashoffset = totalLen - (totalLen * res.score / 100);
+  arc.style.stroke = res.status === 'red' ? 'var(--red)' : res.status === 'yellow' ? 'var(--yellow)' : 'url(#readinessGrad)';
+
+  document.getElementById('readinessScore').textContent = res.score;
+  if (prev) {
+    const diff = res.score - calculateReadiness(prev).score;
+    document.getElementById('readinessDelta').textContent = `${diff >= 0 ? '+' + diff : diff} vs вчера`;
+  } else {
+    document.getElementById('readinessDelta').textContent = '';
+  }
+
+  const actionBtn = document.getElementById('heroActionBtn');
+  actionBtn.textContent = res.status === 'red' ? 'Восстановление' : 'Тренировка';
+
+  document.getElementById('bulb-red').className = 'tl-lens red' + (res.status === 'red' ? ' on' : '');
+  document.getElementById('bulb-yellow').className = 'tl-lens yellow' + (res.status === 'yellow' ? ' on' : '');
+  document.getElementById('bulb-green').className = 'tl-lens green' + (res.status === 'green' ? ' on' : '');
+
+  const col = res.status === 'red' ? 'var(--red)' : res.status === 'yellow' ? 'var(--yellow)' : 'var(--green)';
+  document.getElementById('trafficTitle').innerHTML = `СТАТУС: <span style="color:${col}">${res.title} ●</span>`;
+  document.getElementById('trafficDesc').textContent = res.desc;
+
+  document.getElementById('val-sleep').textContent = day.sleep + ' ч';
+  document.getElementById('dot-sleep').style.background = day.sleep >= 7 ? 'var(--green)' : day.sleep >= 5.5 ? 'var(--yellow)' : 'var(--red)';
+
+  document.getElementById('val-hr').textContent = day.hr;
+  document.getElementById('sub-hr').textContent = `${res.hrDiff >= 0 ? '+' + res.hrDiff : res.hrDiff} vs база`;
+  document.getElementById('dot-hr').style.background = res.hrDiff <= 2 ? 'var(--green)' : res.hrDiff <= 6 ? 'var(--yellow)' : 'var(--red)';
+
+  document.getElementById('val-phys').textContent = day.phys + '/10';
+  document.getElementById('dot-phys').style.background = day.phys >= 7 ? 'var(--green)' : day.phys >= 5 ? 'var(--yellow)' : 'var(--red)';
+
+  document.getElementById('val-ment').textContent = day.ment + '/10';
+  document.getElementById('dot-ment').style.background = day.ment >= 7 ? 'var(--green)' : day.ment >= 5 ? 'var(--yellow)' : 'var(--red)';
+
+  // Plan items
+  const items = [
+    res.status === 'red'
+      ? 'Нагрузка: Протокол Красного дня, без осевых и отказных подходов'
+      : `Нагрузка: Плановый объём, RIR 1–2, ${state.trainer.format === 'vbt' ? 'VBT контроль скорости' : 'контроль темпа'}`,
+    'Топливо: Белок, электролиты Na/K/Mg, умеренно кофеин',
+    'Дыхание: 1–2 мин удлинённого выдоха после тренировки',
+    'Вечер: Отключение экранов за 20 мин до сна, прохладный душ'
+  ];
+
+  const listEl = document.getElementById('dailyPlanList');
+  listEl.innerHTML = '';
+  let doneCnt = 0;
+  items.forEach((txt, i) => {
+    const done = !!day.planDone[i];
+    if (done) doneCnt++;
+    const row = document.createElement('div');
+    row.className = 'plan-row' + (done ? ' done' : '');
+    row.innerHTML = `<div class="plan-chk">${done ? '✓' : ''}</div><div class="plan-txt">${txt}</div>`;
+    row.onclick = () => { day.planDone[i] = !day.planDone[i]; saveState(); renderMainScreen(); };
+    listEl.appendChild(row);
+  });
+  document.getElementById('planCounter').textContent = `${doneCnt}/4`;
+
+  // Evening summary
+  const steps = Number(day.steps) || 0;
+  document.getElementById('stepsInput').value = steps;
+  document.getElementById('stepsBarFill').style.width = Math.min(100, Math.round((steps / 14000) * 100)) + '%';
+  document.getElementById('stepsEvalLabel').textContent = steps >= 14000 ? 'Цель значительно превышена' : steps >= 8000 ? 'Цель выполнена' : 'Низкая активность';
+
+  const water = Number(day.water) || 0;
+  document.getElementById('waterText').textContent = water.toFixed(1);
+  document.getElementById('bottleFill').style.height = Math.min(100, Math.round((water / 3.5) * 100)) + '%';
+}
+
+function saveEveningData() {
+  const day = getDayData(state.selectedDate);
+  day.steps = Number(document.getElementById('stepsInput').value) || 0;
+  saveState();
+  renderMainScreen();
+}
+
+function setWater(val) {
+  const day = getDayData(state.selectedDate);
+  day.water = val;
+  saveState();
+  renderMainScreen();
+}
+
+/* Check-in Modal */
+function openCheckinModal() {
+  const day = getDayData(state.selectedDate);
+  ciDraft = { shift: day.shift, dayMode: day.dayMode };
+  document.getElementById('ciSleep').value = day.sleep;
+  document.getElementById('ciHr').value = day.hr;
+  document.getElementById('ciPhys').value = day.phys;
+  document.getElementById('ciMent').value = day.ment;
+  syncChoicePills();
+  previewCheckin();
+  openModal('checkinModal');
+}
+
+function selectCiMode(val) { ciDraft.dayMode = val; syncChoicePills(); previewCheckin(); }
+function selectCiShift(val) { ciDraft.shift = val; syncChoicePills(); previewCheckin(); }
+
+function syncChoicePills() {
+  document.querySelectorAll('#ciModePills .choice-btn').forEach(b => {
+    b.className = 'choice-btn' + (b.dataset.val === ciDraft.dayMode ? ' active' : '');
+  });
+  document.querySelectorAll('#ciShiftPills .choice-btn').forEach(b => {
+    b.className = 'choice-btn' + (b.dataset.val === ciDraft.shift ? ' active' : '');
+  });
+}
+
+function previewCheckin() {
+  const sleep = Number(document.getElementById('ciSleep').value);
+  const hr = Number(document.getElementById('ciHr').value);
+  const phys = Number(document.getElementById('ciPhys').value);
+  const ment = Number(document.getElementById('ciMent').value);
+  const diff = hr - (Number(state.profile.baseHr) || 63);
+
+  document.getElementById('ciSleepVal').textContent = sleep.toFixed(1) + ' ч';
+  document.getElementById('ciHrVal').textContent = hr + ' уд/мин';
+  document.getElementById('ciHrDelta').textContent = `(${diff >= 0 ? '+' + diff : diff} vs база)`;
+  document.getElementById('ciPhysVal').textContent = phys + ' / 10';
+  document.getElementById('ciMentVal').textContent = ment + ' / 10';
+
+  const calc = calculateReadiness({ sleep, hr, phys, ment, shift: ciDraft.shift, dayMode: ciDraft.dayMode });
+  const c = calc.status === 'red' ? 'var(--red)' : calc.status === 'yellow' ? 'var(--yellow)' : 'var(--green)';
+  document.getElementById('ciPrevTitle').innerHTML = `ИНДЕКС: ${calc.score} · СТАТУС: <span style="color:${c}">${calc.title} ●</span>`;
+  document.getElementById('ciPrevDesc').textContent = calc.desc;
+}
+
+function submitCheckin() {
+  const day = getDayData(state.selectedDate);
+  day.sleep = Number(document.getElementById('ciSleep').value);
+  day.hr = Number(document.getElementById('ciHr').value);
+  day.phys = Number(document.getElementById('ciPhys').value);
+  day.ment = Number(document.getElementById('ciMent').value);
+  day.dayMode = ciDraft.dayMode;
+  day.shift = ciDraft.shift;
+  saveState();
+  closeModal('checkinModal');
+  renderAll();
+  showToast('Чек-ин сохранён');
+}
+
+/* Training Screen */
+function getActiveRedProtocol(day) {
+  if (state.trainer.redProtocolMode !== 'auto' && RED_PROTOCOLS[state.trainer.redProtocolMode]) {
+    return state.trainer.redProtocolMode;
+  }
+  if (state.trainer.activeRedTab && RED_PROTOCOLS[state.trainer.activeRedTab]) {
+    return state.trainer.activeRedTab;
+  }
+  return 'mfr_stretch';
+}
+
+function renderTrainingScreen() {
+  const day = getDayData(state.selectedDate);
+  const res = calculateReadiness(day);
+  const isVbt = state.trainer.format === 'vbt';
+  const col = res.status === 'red' ? 'var(--red)' : res.status === 'yellow' ? 'var(--yellow)' : 'var(--green)';
+  const modeMap = { work_train: 'Работа + Тренировка', work_rest: 'Работа · Без тренировки', off_train: 'Выходной + Тренировка', off_rest: 'Выходной' };
+
+  document.getElementById('trStatusLine').innerHTML = `ИНДЕКС: ${res.score} · СТАТУС: <span style="color:${col}">${res.title} ●</span>`;
+  document.getElementById('trContextLine').textContent = `${modeMap[day.dayMode]} · Смена: ${day.shift === 'night' ? 'Ночь' : 'День'}${res.status === 'red' && isVbt ? ' · Формат: Офлайн (VBT)' : ''}`;
+  document.getElementById('trFormatPill').textContent = res.status === 'red' ? 'Протокол восстановления' : (isVbt ? 'Формат: Офлайн (VBT)' : 'Формат: Онлайн (без VBT)');
+
+  const banner = document.getElementById('trainingAdaptiveBanner');
+  const content = document.getElementById('trainingContent');
+  const finishBtn = document.getElementById('finishWorkoutBtn');
+  content.innerHTML = '';
+
+  if (res.status === 'red') {
+    const activeKey = getActiveRedProtocol(day);
+    const proto = RED_PROTOCOLS[activeKey];
+    banner.innerHTML = `
+      <div class="red-alert-box">
+        <div style="color:var(--red); font-size:18px; font-weight:900;">⚠</div>
+        <div>
+          <div style="font-size:12px; font-weight:800; color:#FF758F; letter-spacing:0.4px;">ПРОТОКОЛ КРАСНОГО ДНЯ АКТИВИРОВАН</div>
+          <div style="font-size:11px; color:#E3B5BE; margin-top:2px;">Низкая готовность · Снижение осевой нагрузки · Восстановление ЦНС</div>
+        </div>
+      </div>
+    `;
+
+    const pillsWrap = document.createElement('div');
+    pillsWrap.className = 'proto-pills';
+    Object.keys(RED_PROTOCOLS).forEach(k => {
+      const p = document.createElement('button');
+      p.className = 'proto-pill' + (k === activeKey ? ' active' : '');
+      p.textContent = (k === activeKey ? '✓ ' : '○ ') + RED_PROTOCOLS[k].pill;
+      p.onclick = () => {
+        if (state.trainer.redProtocolMode === 'auto') {
+          state.trainer.activeRedTab = k;
+          saveState();
+          renderTrainingScreen();
+        } else {
+          showToast('Сценарий закреплён тренером');
+        }
+      };
+      pillsWrap.appendChild(p);
+    });
+    content.appendChild(pillsWrap);
+
+    proto.steps.forEach(st => {
+      const sc = document.createElement('div');
+      sc.className = 'step-card';
+      sc.innerHTML = `
+        <div class="step-title">${st.title}</div>
+        <div class="step-desc">${st.desc}</div>
+        <div class="step-meta"><span style="color:var(--muted)">⏱ ${st.dur}</span><span class="mini-badge">${st.badge}</span></div>
+      `;
+      content.appendChild(sc);
+    });
+
+    finishBtn.textContent = day.workoutDone ? 'Протокол завершён ✓' : 'Завершить протокол';
+    finishBtn.style.background = 'linear-gradient(180deg, #0D221C 0%, #091512 100%)';
+    finishBtn.style.color = '#E8FFF3';
+    finishBtn.style.border = '1.5px solid #FF3B5C';
+    finishBtn.style.boxShadow = '0 0 18px rgba(255, 59, 92, 0.25)';
+    return;
+  }
+
+  // Active workout (Green or Yellow)
+  banner.innerHTML = `
+    <div style="margin-top:2px;">
+      <div style="font-size:17px; font-weight:800; letter-spacing:0.4px;">ТРЕНИРОВКА НА СЕГОДНЯ${isVbt ? ' · ОФЛАЙН VBT' : ''}</div>
+      <div class="card-sub">Программа: ${state.trainer.meso.focus} · ${isVbt ? 'Офлайн VBT' : 'Онлайн (без VBT)'}</div>
+    </div>
+  `;
+  finishBtn.textContent = day.workoutDone ? 'Тренировка завершена ✓' : '+ Завершить тренировку';
+  finishBtn.style.background = 'linear-gradient(180deg, #16F286 0%, #00C853 100%)';
+  finishBtn.style.color = '#04120A';
+  finishBtn.style.border = 'none';
+
+  if (!state.workoutLogs[state.selectedDate]) state.workoutLogs[state.selectedDate] = {};
+  const dayLog = state.workoutLogs[state.selectedDate];
+
+  state.trainer.meso.exercises.forEach(ex => {
+    if (!dayLog[ex.id]) {
+      dayLog[ex.id] = Array.from({ length: ex.sets }, (_, i) => ({
+        weight: ex.weight,
+        reps: ex.reps,
+        vel: +(ex.targetVel + (i === 0 ? 0.03 : -i * 0.04)).toFixed(2),
+        done: true
+      }));
+    }
+    const sets = dayLog[ex.id];
+    const blk = document.createElement('div');
+    blk.className = 'ex-block';
+    blk.innerHTML = `
+      <div class="ex-title">${ex.name}</div>
+      <div class="ex-sub">${ex.sets}×${ex.reps} · ${ex.rirLabel || 'RIR 2'} · Отдых ${ex.rest || '02:30'} · Рабочий вес: ${ex.weight} кг</div>
+      ${isVbt ? `<div class="vbt-bar">ЦЕЛЬ VBT: ${ex.targetVel} М/С · ЛИМИТ ПАДЕНИЯ: ≤${ex.maxLoss}%</div>` : `<div class="tempo-box">${ex.note}</div>`}
+    `;
+
+    sets.forEach((s, idx) => {
+      const loss = ex.targetVel > 0 ? Math.round(((ex.targetVel - s.vel) / ex.targetVel) * 100) : 0;
+      const stopped = isVbt && loss > ex.maxLoss;
+      const line = document.createElement('div');
+      line.className = 'set-line';
+      line.innerHTML = `
+        <span class="set-lbl">СЕТ ${idx + 1}</span>
+        <input type="number" step="0.5" class="set-num-in" value="${s.weight}" onchange="editSet('${ex.id}',${idx},'weight',this.value)">
+        <input type="number" class="set-num-in" value="${s.reps}" onchange="editSet('${ex.id}',${idx},'reps',this.value)">
+        ${isVbt ? `<span class="vbt-pill ${stopped ? 'vbt-stop' : 'vbt-ok'}">${stopped ? `СТОП -${loss}%` : 'В ЗОНЕ'}</span>` : `<span style="font-size:10px;color:var(--muted);">${ex.rirLabel || 'RIR 2'}</span>`}
+        <button class="chk-btn ${s.done ? 'ok' : ''}" onclick="editSet('${ex.id}',${idx},'done',${!s.done})">✓</button>
+      `;
+      blk.appendChild(line);
+    });
+
+    if (isVbt && ex.note) {
+      const n = document.createElement('div');
+      n.style.cssText = 'font-size:11px; color:var(--muted); margin-top:6px;';
+      n.textContent = ex.note;
+      blk.appendChild(n);
+    }
+    content.appendChild(blk);
+  });
+}
+
+function editSet(exId, idx, field, val) {
+  const arr = state.workoutLogs[state.selectedDate][exId];
+  arr[idx][field] = field === 'done' ? Boolean(val) : Number(val);
+  saveState();
+  renderTrainingScreen();
+}
+
+function finishWorkout() {
+  const day = getDayData(state.selectedDate);
+  day.workoutDone = true;
+  day.planDone[0] = true;
+  saveState();
+  renderTrainingScreen();
+  showToast('Сохранено');
+}
+
+function updateTimerText() {
+  const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+  const s = String(timerSeconds % 60).padStart(2, '0');
+  document.getElementById('timerDisplay').textContent = `${m}:${s}`;
+}
+
+function toggleTimer() {
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+    showToast('Таймер на паузе');
+  } else {
+    timerInterval = setInterval(() => {
+      if (timerSeconds > 0) { timerSeconds--; updateTimerText(); }
+      else { clearInterval(timerInterval); timerInterval = null; showToast('Время отдыха завершено'); }
+    }, 1000);
+    showToast('Таймер запущен');
+  }
+}
+
+/* Progress Screen */
+function setProgressPeriod(p) { state.progressPeriod = p; saveState(); renderProgressScreen(); }
+
+function renderProgressScreen() {
+  [7, 14, 30].forEach(p => {
+    document.getElementById('period-' + p).className = 'seg-item' + (state.progressPeriod === p ? ' active' : '');
+  });
+  document.getElementById('periodLabelSpan').textContent = state.progressPeriod + ' дней';
+
+  const keys = Object.keys(state.days).sort();
+  let sum = 0, g = 0, y = 0, r = 0, tr = 0, nt = 0;
+  const scores = [];
+  const sqColors = [];
+
+  for (let i = 0; i < state.progressPeriod; i++) {
+    const k = keys[i % keys.length];
+    const d = state.days[k];
+    const c = calculateReadiness(d);
+    sum += c.score;
+    if (c.status === 'green') { g++; sqColors.push('#00E676'); }
+    else if (c.status === 'yellow') { y++; sqColors.push('#FFB300'); }
+    else { r++; sqColors.push('#FF3B5C'); }
+    if (d.workoutDone || d.dayMode === 'work_train' || d.dayMode === 'off_train') tr++;
+    if (d.shift === 'night') nt++;
+    scores.push(c.score);
+  }
+
+  document.getElementById('avgReadinessVal').textContent = Math.round(sum / state.progressPeriod);
+  document.getElementById('trafficCountsText').innerHTML = `<span style="color:var(--green)">● ${g} зелёных</span> &nbsp; <span style="color:var(--yellow)">● ${y} жёлтых</span> &nbsp; <span style="color:var(--red)">● ${r} красных</span>`;
+  document.getElementById('shiftCountsText').textContent = `Контекст: ${tr} тренировок · ${nt} ночных смен`;
+
+  const sqWrap = document.getElementById('trafficSquares');
+  sqWrap.innerHTML = sqColors.map(col => `<span class="tl-sq" style="background:${col}"></span>`).join('');
+
+  drawCurve('readinessChart', scores, 40, 95, '#00E676', 70);
+
+  // Weight dynamics
+  const goalLabels = { recomp: 'Рекомпозиция', gain: 'Набор массы', loss: 'Похудение' };
+  document.getElementById('goalPill').textContent = goalLabels[state.profile.goal] || 'Рекомпозиция';
+
+  const mh = state.measuresHistory;
+  const latest = mh[mh.length - 1];
+  const prev = mh.length > 1 ? mh[mh.length - 2] : latest;
+  const first = mh[0];
+  const pDelta = +(latest.weight - first.weight).toFixed(1);
+  const lDelta = +(latest.weight - prev.weight).toFixed(1);
+
+  document.getElementById('currWeightVal').textContent = latest.weight.toFixed(1) + ' кг';
+  document.getElementById('periodWeightDelta').textContent = (pDelta > 0 ? '+' : '') + pDelta.toFixed(1) + ' кг';
+  document.getElementById('lastWeightDelta').textContent = (lDelta > 0 ? '+' : '') + lDelta.toFixed(1) + ' кг';
+
+  const wArr = mh.map(m => m.weight);
+  drawCurve('weightChart', wArr, Math.min(...wArr) - 0.8, Math.max(...wArr) + 0.8, '#38BDF8', null);
+
+  // Strength
+  const sList = document.getElementById('strengthProgressList');
+  sList.innerHTML = state.trainer.meso.exercises.map((ex, idx) => `
+    <div class="str-row">
+      <div><strong>${ex.name}:</strong> ${ex.weight} кг × ${ex.reps} · <strong>${ex.targetVel} м/с</strong></div>
+      <span class="${idx % 2 === 0 ? 'pos-delta' : 'neg-delta'}">${idx % 2 === 0 ? '↗ (+5 кг, VBT стабилен)' : '→ (Стабильно)'}</span>
+    </div>
+  `).join('');
+
+  // Anatomy Silhouette
+  const dArm = +(latest.arm - prev.arm).toFixed(1);
+  const dChest = +(latest.chest - prev.chest).toFixed(1);
+  const dWaist = +(latest.waist - prev.waist).toFixed(1);
+  const dThigh = +(latest.thigh - prev.thigh).toFixed(1);
+  const dWeight = +(latest.weight - prev.weight).toFixed(1);
+
+  document.getElementById('lastMeasureDate').textContent = `Последний замер: ${latest.date}`;
+  document.getElementById('anatomyBox').innerHTML = `
+    <svg width="108" height="210" viewBox="0 0 108 210" fill="none">
+      <circle cx="54" cy="22" r="12" stroke="#00E676" stroke-width="1.6" fill="rgba(0,230,118,0.06)"/>
+      <path d="M26 52C34 41 44 38 54 38C64 38 74 41 82 52L76 105L32 105L26 52Z" stroke="#00E676" stroke-width="1.6" fill="rgba(0,230,118,0.06)"/>
+      <path d="M26 52L14 102L22 105L32 64" stroke="#00E676" stroke-width="1.6"/>
+      <path d="M82 52L94 102L86 105L76 64" stroke="#00E676" stroke-width="1.6"/>
+      <path d="M35 105L31 196H45L51 132H57L63 196H77L73 105" stroke="#00E676" stroke-width="1.6" fill="rgba(0,230,118,0.05)"/>
+    </svg>
+    <div class="anat-callout left" style="top:46px;">
+      <div style="color:#E6F2EE;font-weight:700;">Плечо / Бицепс:</div>
+      <div>${latest.arm} см <span class="${dArm >= 0 ? 'pos-delta' : 'neg-delta'}">(${dArm >= 0 ? '+' : ''}${dArm} см)</span></div>
+    </div>
+    <div class="anat-callout left" style="bottom:32px;">
+      <div style="color:#E6F2EE;font-weight:700;">Бедро:</div>
+      <div>${latest.thigh} см <span class="${dThigh >= 0 ? 'pos-delta' : 'neg-delta'}">(${dThigh >= 0 ? '+' : ''}${dThigh} см)</span></div>
+    </div>
+    <div class="anat-callout right" style="top:34px;">
+      <div style="color:#E6F2EE;font-weight:700;">Грудь: ${latest.chest} см</div>
+      <div class="${dChest >= 0 ? 'pos-delta' : 'neg-delta'}">(${dChest >= 0 ? '+' : ''}${dChest} см)</div>
+    </div>
+    <div class="anat-callout right" style="top:96px;">
+      <div style="color:#E6F2EE;font-weight:700;">Талия: ${latest.waist} см</div>
+      <div class="${dWaist <= 0 ? 'neg-delta' : 'pos-delta'}">(${dWaist >= 0 ? '+' : ''}${dWaist} см)</div>
+    </div>
+    <div class="anat-callout right" style="bottom:28px;">
+      <div style="color:#E6F2EE;font-weight:700;">Вес: ${latest.weight} кг</div>
+      <div class="${dWeight <= 0 ? 'neg-delta' : 'pos-delta'}">(${dWeight >= 0 ? '+' : ''}${dWeight} кг)</div>
+    </div>
+  `;
+}
+
+function drawCurve(svgId, vals, minV, maxV, color, refLine) {
+  const svg = document.getElementById(svgId);
+  const w = 320, h = svg.viewBox.baseVal.height || 100, p = 12;
+  if (!vals.length) { svg.innerHTML = ''; return; }
+  const rng = (maxV - minV) || 1;
+  const y = v => h - p - ((v - minV) / rng) * (h - p * 2);
+  const x = i => vals.length === 1 ? w / 2 : p + (i / (vals.length - 1)) * (w - p * 2);
+
+  let out = '';
+  if (refLine !== null) {
+    const ry = y(refLine);
+    out += `<line x1="${p}" y1="${ry}" x2="${w - p}" y2="${ry}" stroke="#2B3E44" stroke-dasharray="4 4" stroke-width="1"/>`;
+  }
+  const pts = vals.map((v, i) => `${x(i)},${y(v)}`).join(' ');
+  if (vals.length > 1) {
+    out += `<polyline fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/>`;
+  }
+  const lastX = x(vals.length - 1), lastY = y(vals[vals.length - 1]);
+  out += `<circle cx="${lastX}" cy="${lastY}" r="4" fill="${color}"/>`;
+  svg.innerHTML = out;
+}
+
+/* Measures Modal */
+function openMeasuresModal() {
+  const mh = state.measuresHistory;
+  const latest = mh[mh.length - 1];
+  const prev = mh.length > 1 ? mh[mh.length - 2] : latest;
+  document.getElementById('mWeight').value = latest.weight;
+  document.getElementById('mArm').value = latest.arm;
+  document.getElementById('mChest').value = latest.chest;
+  document.getElementById('mWaist').value = latest.waist;
+  document.getElementById('mThigh').value = latest.thigh;
+  document.getElementById('prevMeasureNote').textContent = `Предыдущие замеры: ${prev.date}`;
+  refreshMeasureChips();
+  openModal('measuresModal');
+}
+
+function refreshMeasureChips() {
+  const mh = state.measuresHistory;
+  const prev = mh.length > 1 ? mh[mh.length - 2] : mh[mh.length - 1];
+  const pairs = [
+    ['mWeight', 'chipWeight', prev.weight, 'кг'],
+    ['mArm', 'chipArm', prev.arm, 'см'],
+    ['mChest', 'chipChest', prev.chest, 'см'],
+    ['mWaist', 'chipWaist', prev.waist, 'см'],
+    ['mThigh', 'chipThigh', prev.thigh, 'см']
+  ];
+  pairs.forEach(([inpId, chipId, baseVal, unit]) => {
+    const cur = Number(document.getElementById(inpId).value) || 0;
+    const diff = +(cur - baseVal).toFixed(1);
+    const el = document.getElementById(chipId);
+    el.textContent = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)} ${unit}`;
+    el.className = 'delta-chip ' + (diff < 0 ? 'd-blue' : 'd-green');
+  });
+}
+
+function saveMeasures() {
+  const entry = {
+    date: state.selectedDate,
+    weight: Number(document.getElementById('mWeight').value) || 93.0,
+    arm: Number(document.getElementById('mArm').value) || 41.5,
+    chest: Number(document.getElementById('mChest').value) || 116.0,
+    waist: Number(document.getElementById('mWaist').value) || 88.0,
+    thigh: Number(document.getElementById('mThigh').value) || 63.0
+  };
+  const idx = state.measuresHistory.findIndex(m => m.date === entry.date);
+  if (idx >= 0) state.measuresHistory[idx] = entry;
+  else state.measuresHistory.push(entry);
+  state.measuresHistory.sort((a, b) => a.date.localeCompare(b.date));
+  saveState();
+  closeModal('measuresModal');
+  renderProgressScreen();
+  showToast('Замеры сохранены');
+}
+
+/* Trainer Workspace */
+function renderTrainerWorkspace() {
+  const ws = document.getElementById('trainerWorkspace');
+  const btn = document.getElementById('trainerToggleBtn');
+  ws.style.display = state.trainerMode ? 'flex' : 'none';
+  btn.className = 'mode-pill' + (state.trainerMode ? ' trainer-active' : '');
+  if (!state.trainerMode) return;
+
+  document.getElementById('mesoNameInput').value = state.trainer.meso.name;
+  document.getElementById('mesoFocusInput').value = state.trainer.meso.focus;
+  document.getElementById('trainerFormatSelect').value = state.trainer.format;
+  document.getElementById('redProtocolSelect').value = state.trainer.redProtocolMode;
+
+  document.getElementById('trainerExerciseList').innerHTML = state.trainer.meso.exercises.map((ex, i) => `
+    <div class="str-row">
+      <div><strong>${ex.name}</strong> · ${ex.sets}×${ex.reps} · ${ex.weight} кг · VBT ${ex.targetVel} м/с (-${ex.maxLoss}%)</div>
+      <button class="x-btn" style="width:24px;height:24px;font-size:11px;" onclick="removeExercise(${i})">✕</button>
+    </div>
+  `).join('');
+}
+
+function applyMesoPreset(key) {
+  if (!MESO_PRESETS[key]) return;
+  state.trainer.meso = JSON.parse(JSON.stringify(MESO_PRESETS[key]));
+  saveState();
+  renderAll();
+  showToast('Шаблон мезоцикла применён');
+}
+
+function updateMesoField(k, v) { state.trainer.meso[k] = v; saveState(); }
+function updateTrainerSetting(k, v) { state.trainer[k] = v; saveState(); renderAll(); showToast('Настройки обновлены'); }
+
+function addExerciseToSession() {
+  const name = document.getElementById('newExName').value.trim();
+  if (!name) return;
+  const n = state.trainer.meso.exercises.length + 1;
+  state.trainer.meso.exercises.push({
+    id: 'ex_' + Date.now(),
+    name: `${n}. ${name}`,
+    sets: Number(document.getElementById('newExSets').value) || 3,
+    reps: Number(document.getElementById('newExReps').value) || 8,
+    rest: '02:00',
+    weight: Number(document.getElementById('newExWeight').value) || 50,
+    targetVel: Number(document.getElementById('newExVel').value) || 0.65,
+    maxLoss: Number(document.getElementById('newExLoss').value) || 15,
+    note: document.getElementById('newExNote').value || 'Контроль техники',
+    rirLabel: 'RIR 2'
+  });
+  document.getElementById('newExName').value = '';
+  saveState();
+  closeModal('addExerciseModal');
+  renderAll();
+  showToast('Упражнение добавлено');
+}
+
+function removeExercise(i) {
+  state.trainer.meso.exercises.splice(i, 1);
+  saveState();
+  renderAll();
+}
+
+/* Breakdown & Profile */
+function openBreakdownModal() {
+  const day = getDayData(state.selectedDate);
+  const res = calculateReadiness(day);
+  document.getElementById('breakdownBody').innerHTML = `
+    <div class="ci-row"><strong>Индекс ${res.score} (${res.title})</strong><div style="color:var(--muted);margin-top:4px;">Сон ${day.sleep} ч (30%), пульс ${day.hr} уд/м (${res.hrDiff >= 0 ? '+' + res.hrDiff : res.hrDiff} к базе, 25%), физика ${day.phys}/10 (25%), психика ${day.ment}/10 (20%). Смена: ${day.shift === 'night' ? 'Ночь (-3)' : 'День'}.</div></div>
+    <div class="ci-row"><strong>Логика адаптации</strong><div style="color:var(--muted);margin-top:4px;">${res.desc}${res.capNote ? ' · ' + res.capNote : ''}</div></div>
+  `;
+  openModal('breakdownModal');
+}
+
+function openModal(id) {
+  if (id === 'profileModal') {
+    document.getElementById('profBaseHr').value = state.profile.baseHr;
+    document.getElementById('profGoal').value = state.profile.goal;
+    document.getElementById('profCycle').checked = !!state.profile.cycleEnabled;
+  }
+  document.getElementById(id).classList.add('open');
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function saveProfile() {
+  state.profile.baseHr = Number(document.getElementById('profBaseHr').value) || 63;
+  state.profile.goal = document.getElementById('profGoal').value;
+  state.profile.cycleEnabled = document.getElementById('profCycle').checked;
+  saveState();
+  closeModal('profileModal');
+  renderAll();
+  showToast('Профиль сохранён');
+}
+
+function resetDemoData() {
+  localStorage.removeItem(STORAGE_KEY);
+  state = defaultState();
+  saveState();
+  closeModal('profileModal');
+  renderAll();
+  showToast('Демо-данные восстановлены');
+}
+
+function renderAll() {
+  renderTrainerWorkspace();
+  renderCalendar();
+  renderMainScreen();
+  renderTrainingScreen();
+  renderProgressScreen();
+}
+
+updateTimerText();
+renderAll();
+</script>
+</body>
+</html>
